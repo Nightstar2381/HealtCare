@@ -1,0 +1,29 @@
+{
+  "name": "desigteam",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon config/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nightstar2381/HealtCare.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Nightstar2381/HealtCare/issues"
+  },
+  "homepage": "https://github.com/Nightstar2381/HealtCare#readme",
+  "description": "",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

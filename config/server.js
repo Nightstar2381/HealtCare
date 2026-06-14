@@ -1,255 +1,112 @@
 require('dotenv').config();
-
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 
-    require('dotenv').config({
-    path: path.join(__dirname, '.env')
-});
-
 const app = express();
-
 app.use(cors());
 app.use(express.json());
 
-// ==========================================
-// Paths
-// ==========================================
-
-console.log('ENV FILE =', path.join(__dirname, '.env'));
-console.log('KEY =', process.env.GEMINI_API_KEY);
-
-const DATA_DIR = path.join(__dirname, '..', 'data');
-
+const DATA_DIR = path.join(__dirname, 'data');
 const APPT_FILE = path.join(DATA_DIR, 'appointments.json');
 const DOCTORS_FILE = path.join(DATA_DIR, 'doctors.json');
 
-// ==========================================
-// Create data folder/files if not exists
-// ==========================================
-
-if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-if (!fs.existsSync(DOCTORS_FILE)) {
-    fs.writeFileSync(
-        DOCTORS_FILE,
-        JSON.stringify([], null, 2)
-    );
-}
-
-if (!fs.existsSync(APPT_FILE)) {
-    fs.writeFileSync(
-        APPT_FILE,
-        JSON.stringify([], null, 2)
-    );
+// ตรวจสอบว่ามีโฟลเดอร์ data หรือยัง
+if (!fs.existsSync(DATA_DIR)){
+    fs.mkdirSync(DATA_DIR);
 }
 
 // ==========================================
-// API: Chat Gemini
+// API: Chat กับ Gemini
 // ==========================================
-
 app.post('/api/chat', async (req, res) => {
     try {
-        const { history = [] } = req.body;
+        const { history } = req.body;
+        const todayStr = new Date().toISOString().split('T')[0];
 
-        const systemPrompt = `
-คุณคือ "พยาบาล AI" ของ HealthCare+
+        const systemPrompt = `คุณคือ 'พยาบาล AI' ประจำคลินิก HealthCare+... (สุภาพและเป็นมิตร
+หน้าที่ของคุณ:
+1. ตอบคำถามเรื่องสุขภาพเบื้องต้นอย่างสุภาพและเป็นธรรมชาติ
+2. หากผู้ป่วยแค่ถามลอยๆ ยังไม่ต้องการนัด ให้คุณตอบตามปกติ ไม่ต้องบังคับให้จอง
+3. แต่ถ้าผู้ป่วยบอก 'อาการ' ชัดเจน และดูเหมือนต้องการนัดพบแพทย์ (เช่น ถามว่าหมอว่างวันไหน มีคิวไหม) ให้คุณตอบกลับสั้นๆ พร้อมแนบ JSON ด้านล่างนี้ต่อท้ายข้อความ เพื่อให้ระบบหน้าบ้านสร้างการ์ดเลือกคิวให้ผู้ใช้
 
-หน้าที่:
-- ตอบคำถามด้านสุขภาพเบื้องต้น
-- แนะนำแพทย์จากข้อมูลที่มี
-- ช่วยจองคิวพบแพทย์
-- ตอบอย่างสุภาพและเป็นภาษาไทย
-`;
+เงื่อนไข:
+- วันที่ปัจจุบันคือ: ${todayStr}
+- โครงสร้าง JSON ที่ต้องส่ง (ถ้าจะแนะนำคิว):
+\`\`\`json_schedule
+{
+  "summary": "สรุปอาการ",
+  "department": "ชื่อแผนกภาษาอังกฤษ 1 คำ",
+  "target_date": "YYYY-MM-DD (ถ้าเขาเจาะจงวัน ถ้าไม่เจาะจงปล่อยว่าง)"
+})`;
 
         const contents = [
-            {
-                role: "user",
-                parts: [{ text: systemPrompt }]
-            },
-            {
-                role: "model",
-                parts: [{ text: "รับทราบ" }]
-            },
+            { role: "user", parts: [{ text: systemPrompt }] },
+            { role: "model", parts: [{ text: "รับทราบ" }] },
             ...history
         ];
 
-        const response = await fetch(
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-goog-api-key': process.env.GEMINI_API_KEY
-                },
-                body: JSON.stringify({
-                    contents
-                })
-            }
-        );
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                // 1. นำ API Key จริงของคุณกลับมาใส่แทนที่ของเดิม
+                'X-goog-api-key': process.env.GEMINI_API_KEY || "" 
+            },
+            body: JSON.stringify({ contents })
+        });
 
         const data = await response.json();
-
+        
+        // 2. ดักจับ Error จาก Google ก่อนดึงข้อความ เพื่อไม่ให้เซิร์ฟเวอร์พัง (Error 500)
         if (!response.ok) {
-            console.error(data);
-
-            return res.status(response.status).json({
-                error:
-                    data?.error?.message ||
-                    'Gemini API Error'
-            });
+            console.error("Gemini API Error Detail:", data);
+            return res.status(500).json({ error: "Gemini API Rejected Request" });
         }
 
-        const reply =
-            data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-            'ไม่สามารถสร้างคำตอบได้';
-
-        return res.json({
-            success: true,
-            reply
-        });
-
+        res.json({ reply: data.candidates[0].content.parts[0].text });
     } catch (error) {
-        console.error(error);
-
-        return res.status(500).json({
-            error: error.message || 'Server Error'
-        });
+        console.error("Server Crash:", error);
+        res.status(500).json({ error: "Server Error" });
     }
 });
 
 // ==========================================
-// API: Doctors
+// API: อ่านข้อมูล Doctors
 // ==========================================
-
 app.get('/api/doctors', (req, res) => {
-
-    try {
-
-        const data = fs.readFileSync(
-            DOCTORS_FILE,
-            'utf8'
-        );
-
-        const doctors = JSON.parse(data);
-
-        console.log(
-            'Doctors loaded:',
-            doctors.length
-        );
-
-        res.json(doctors);
-
-    } catch (err) {
-
-        console.error(err);
-
-        res.status(500).json({
-            error: err.message
-        });
-    }
-
+    const data = fs.readFileSync(DOCTORS_FILE, 'utf8');
+    res.json(JSON.parse(data));
 });
 
 // ==========================================
-// API: Appointments
+// API: อ่านข้อมูล Appointments
 // ==========================================
-
 app.get('/api/appointments', (req, res) => {
-
-    try {
-
-        const data = fs.readFileSync(
-            APPT_FILE,
-            'utf8'
-        );
-
-        const appointments =
-            JSON.parse(data);
-
-        console.log(
-            'Appointments loaded:',
-            appointments.length
-        );
-
-        res.json(appointments);
-
-    } catch (err) {
-
-        console.error(err);
-
-        res.status(500).json({
-            error: err.message
-        });
-    }
-
+    const data = fs.readFileSync(APPT_FILE, 'utf8');
+    res.json(JSON.parse(data));
 });
 
 // ==========================================
-// API: Create Appointment
+// API: บันทึกข้อมูลการจอง (ถูกต้องแล้ว)
 // ==========================================
-
 app.post('/api/appointments', (req, res) => {
     try {
-        const newAppointment = req.body;
-
-        const rawData = fs.readFileSync(
-            APPT_FILE,
-            'utf8'
-        );
-
-        const appointments = JSON.parse(rawData);
-
-        appointments.push({
-            id: Date.now(),
-            ...newAppointment
-        });
-
-        fs.writeFileSync(
-            APPT_FILE,
-            JSON.stringify(
-                appointments,
-                null,
-                2
-            )
-        );
-
-        return res.json({
-            success: true,
-            message: 'จองคิวสำเร็จ'
-        });
-
+        const newApt = req.body;
+        const rawData = fs.readFileSync(APPT_FILE, 'utf8');
+        let appointments = JSON.parse(rawData);
+        
+        appointments.push(newApt);
+        
+        fs.writeFileSync(APPT_FILE, JSON.stringify(appointments, null, 2));
+        res.json({ success: true });
     } catch (error) {
-        console.error(error);
-
-        return res.status(500).json({
-            error: 'บันทึกข้อมูลไม่สำเร็จ'
-        });
+        res.status(500).json({ error: "เขียนไฟล์ไม่สำเร็จ" });
     }
 });
 
-    console.log("KEY =", process.env.GEMINI_API_KEY);
-    console.log("DOCTORS_FILE =", DOCTORS_FILE);
-console.log("APPT_FILE =", APPT_FILE);
-
-// ==========================================
-// Start Server
-// ==========================================
-
 const PORT = process.env.PORT || 3000;
-
 app.listen(PORT, () => {
-
-    console.log('==========================');
-    console.log(`🚀 Server Running`);
-    console.log(`📍 http://localhost:${PORT}`);
-    console.log(`📁 DATA_DIR = ${DATA_DIR}`);
-    console.log(`👨‍⚕️ Doctors = ${DOCTORS_FILE}`);
-    console.log(`📅 Appointments = ${APPT_FILE}`);
-    console.log('==========================');
-
+    console.log(`✅ Backend Server ทำงานแล้วที่ http://localhost:${PORT}`);
 });

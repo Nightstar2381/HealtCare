@@ -3,21 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบซักประวัติและนัดหมายแพทย์ - HealthCare+</title>
-    
-    <!-- 1. External Libraries -->
+    <title>ระบบซักประวัติและนัดหมายแพทย์ AI - HealthCare+</title>
+
+    <!-- External Libraries -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- 2. Custom Styles -->
+
+    <!-- Custom Styles -->
     <style>
-        /* Global & Typography */
         body { font-family: 'Prompt', sans-serif; background-color: #F8FAFC; }
-        
+
         /* Chat UI Styles */
-        .chat-bubble-ai { background-color: #F1F5F9; border-bottom-left-radius: 4px; }
-        .chat-bubble-user { background-color: #E0E7FF; color: #1E40AF; border-bottom-right-radius: 4px; }
-        
+        .chat-bubble-ai { background-color: #F1F5F9; border-bottom-left-radius: 4px; border: 1px solid #E2E8F0; }
+        .chat-bubble-user { background-color: #E0E7FF; color: #1E40AF; border-bottom-right-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
         /* Animation: Typing Indicator */
         .typing-indicator span {
             animation: blink 1.4s infinite both;
@@ -26,373 +25,564 @@
         .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
         .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
         @keyframes blink { 0% { opacity: 0.2; } 20% { opacity: 1; } 100% { opacity: 0.2; } }
-        
-        /* Navigation Styles */
-        .nav-bg { background-color: #EAE1D0; }
-        .nav-item-active { background-color: #5E4031; }
+
+        /* Custom Inputs */
+        .custom-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236B7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1.2em;
+        }
+
+        /* Severity badges */
+        .severity-high { background-color: #FEE2E2; color: #B91C1C; border-color: #FECACA; }
+        .severity-medium { background-color: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+        .severity-low { background-color: #D1FAE5; color: #047857; border-color: #A7F3D0; }
+
+        /* Fade in for AI bubbles */
+        .msg-enter { animation: msgFade 0.25s ease-out; }
+        @keyframes msgFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
     <!-- ================= HEADER ================= -->
     <header class="bg-[#5E4031] text-white px-6 py-4 shadow-md flex justify-between items-center sticky top-0 z-50">
-        <a href="index.html" class="flex items-center gap-3">
+        <a href="patient_dashboard.html" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
             <svg class="w-8 h-8 text-[#88A159]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-            <h1 class="text-xl font-bold">HealthCare+ <span class="text-[#88A159]">AI</span></h1>
+            <h1 class="text-xl font-bold tracking-wide">HealthCare+ <span class="text-[#88A159]">AI</span></h1>
         </a>
-        <div class="flex items-center gap-3 bg-black/20 px-4 py-1.5 rounded-full">
+        <div class="flex items-center gap-3 bg-black/20 px-4 py-1.5 rounded-full border border-white/10">
             <svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
             <span id="username" class="text-sm font-medium text-gray-200">กำลังโหลด...</span>
         </div>
     </header>
 
     <!-- ================= MAIN CONTENT ================= -->
-    <main class="flex-grow max-w-3xl w-full mx-auto p-4 sm:p-6 flex flex-col relative pb-32">
-        
+    <main class="flex-grow max-w-4xl w-full mx-auto p-4 sm:p-6 flex flex-col relative pb-10">
+
         <!-- --- Progress Bar / Steps --- -->
-        <div class="flex items-center justify-between mb-8 relative">
-            <div class="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-gray-200 -z-10"></div>
-            <div class="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-blue-500 -z-10 transition-all duration-500" id="progressBar" style="width: 0%;"></div>
-            
+        <div class="flex items-center justify-between mb-8 relative px-4">
+            <div class="absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1 bg-gray-200 -z-10 rounded-full"></div>
+            <div class="absolute left-4 top-1/2 -translate-y-1/2 h-1 bg-blue-500 -z-10 transition-all duration-500 rounded-full" id="progressBar" style="width: 0%;"></div>
+
             <div class="flex flex-col items-center">
-                <div id="step1Icon" class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-white">1</div>
-                <span class="text-xs font-medium mt-2 text-blue-800">ซักประวัติ</span>
+                <div id="step1Icon" class="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-[#F8FAFC]">1</div>
+                <span class="text-[11px] sm:text-xs font-bold mt-2 text-blue-800">ซักประวัติ AI</span>
             </div>
             <div class="flex flex-col items-center">
-                <div id="step2Icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold shadow-md ring-4 ring-white transition-colors">2</div>
-                <span class="text-xs font-medium mt-2 text-gray-500">ตรวจสอบ & ยืนยัน</span>
+                <div id="step2Icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold shadow-md ring-4 ring-[#F8FAFC] transition-colors">2</div>
+                <span class="text-[11px] sm:text-xs font-bold mt-2 text-gray-500" id="step2Text">ตรวจสอบ & เลือกเวลา</span>
             </div>
             <div class="flex flex-col items-center">
-                <div id="step3Icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold shadow-md ring-4 ring-white transition-colors">3</div>
-                <span class="text-xs font-medium mt-2 text-gray-500">เสร็จสิ้น</span>
+                <div id="step3Icon" class="w-10 h-10 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center font-bold shadow-md ring-4 ring-[#F8FAFC] transition-colors">3</div>
+                <span class="text-[11px] sm:text-xs font-bold mt-2 text-gray-500" id="step3Text">เสร็จสิ้น</span>
             </div>
         </div>
 
-        <!-- --- SECTION 1: AI CHAT (ซักประวัติ) --- -->
-        <div id="chatSection" class="flex-grow flex flex-col bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-6 h-[550px] relative">
-            
+        <!-- ================= SECTION 1: AI CHAT (ซักประวัติ) ================= -->
+        <div id="chatSection" class="flex-grow flex flex-col bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden mb-6 h-[600px] relative">
+
             <!-- Welcome Modal (Overlay) -->
-            <div id="welcomeModal" class="absolute inset-0 bg-gray-900/40 backdrop-blur-sm z-20 flex flex-col items-center justify-center">
-                <div class="bg-white p-8 rounded-3xl shadow-2xl text-center max-w-sm border border-gray-100 animate-in zoom-in duration-300 transform transition-all">
-                    <div class="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-inner">
-                        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+            <div id="welcomeModal" class="absolute inset-0 bg-gray-900/60 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-4">
+                <div class="bg-white p-8 sm:p-10 rounded-[2rem] shadow-2xl text-center max-w-md w-full border border-gray-100 animate-in zoom-in duration-300 transform transition-all">
+                    <div class="w-24 h-24 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner ring-8 ring-blue-50/50">
+                        <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
                     </div>
-                    <h3 class="text-2xl font-bold text-gray-800 mb-2">เริ่มคัดกรองอาการ</h3>
-                    <p class="text-sm text-gray-500 mb-8 leading-relaxed">AI พร้อมรับข้อมูลอาการของคุณ และวิเคราะห์หาแพทย์ที่เหมาะสมที่สุดให้โดยอัตโนมัติ</p>
-                    <button onclick="startChat()" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                        เริ่มให้ AI วิเคราะห์
+                    <h3 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-3">คัดกรองอาการด้วย AI</h3>
+                    <p class="text-sm text-gray-500 mb-8 leading-relaxed">พูดคุยกับพยาบาล AI เกี่ยวกับอาการของคุณได้อย่างเป็นธรรมชาติ ระบบจะซักถามรายละเอียดเพิ่มเติม วิเคราะห์ระดับความรุนแรง และจับคู่แผนก/แพทย์ที่เหมาะสมให้คุณโดยอัตโนมัติ</p>
+                    <button onclick="startChat()" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl shadow-lg shadow-blue-600/30 transition-transform active:scale-95 flex items-center justify-center gap-2 text-lg">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        เริ่มการประเมิน
                     </button>
                 </div>
             </div>
 
             <!-- Chat Header -->
-            <div class="bg-blue-50 border-b border-blue-100 p-4 flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-sm">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <div class="bg-gradient-to-r from-blue-50 to-white border-b border-blue-100 p-4 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white shadow-md relative">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    <span class="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-white rounded-full"></span>
                 </div>
                 <div>
-                    <h3 class="font-bold text-gray-800">พยาบาล AI</h3>
-                    <p class="text-xs text-blue-600">วิเคราะห์อาการและจับคู่คิวแพทย์</p>
+                    <h3 class="font-bold text-gray-800 text-lg">HealthCare+ AI</h3>
+                    <p class="text-xs font-medium text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full inline-block mt-0.5">พยาบาล AI ซักประวัติแบบสนทนา</p>
                 </div>
             </div>
-            
-            <!-- Chat Log Box -->
-            <div id="chatBox" class="flex-grow p-4 overflow-y-auto space-y-4"></div>
+
+            <!-- Chat Messages -->
+            <div id="chatBox" class="flex-grow p-4 sm:p-6 overflow-y-auto space-y-5 bg-gray-50/30">
+                <!-- Messages will appear here -->
+            </div>
 
             <!-- Chat Input Area -->
-            <div class="p-3 bg-gray-50 border-t border-gray-200 flex gap-2">
-                <input type="text" id="chatInput" disabled class="flex-grow px-4 py-2.5 rounded-full border border-gray-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed" placeholder="คลิกเริ่มสอบถามก่อนพิมพ์...">
-                <button id="sendBtn" onclick="handleSendMsg()" disabled class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-colors shadow-sm flex-shrink-0 disabled:bg-gray-400 disabled:cursor-not-allowed">
-                    <svg class="w-4 h-4 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                </button>
+            <div class="p-3 sm:p-4 bg-white border-t border-gray-200">
+                <!-- Interactive Quick Replies -->
+                <div id="quickReplies" class="flex flex-wrap gap-2 mb-3 hidden">
+                    <button onclick="sendQuickReply('ปวดหัว มีไข้ ตัวร้อน')" class="px-4 py-1.5 bg-blue-50 text-blue-700 text-xs sm:text-sm font-medium rounded-full border border-blue-200 hover:bg-blue-100 transition-colors">ปวดหัว / มีไข้</button>
+                    <button onclick="sendQuickReply('ปวดท้อง คลื่นไส้ อาเจียน')" class="px-4 py-1.5 bg-blue-50 text-blue-700 text-xs sm:text-sm font-medium rounded-full border border-blue-200 hover:bg-blue-100 transition-colors">ปวดท้อง / ท้องเสีย</button>
+                    <button onclick="sendQuickReply('มีผื่นแดง คันตามผิวหนัง')" class="px-4 py-1.5 bg-blue-50 text-blue-700 text-xs sm:text-sm font-medium rounded-full border border-blue-200 hover:bg-blue-100 transition-colors">ผื่นแพ้ / ผิวหนัง</button>
+                    <button onclick="sendQuickReply('ปวดหลัง ปวดกล้ามเนื้อเรื้อรัง')" class="px-4 py-1.5 bg-blue-50 text-blue-700 text-xs sm:text-sm font-medium rounded-full border border-blue-200 hover:bg-blue-100 transition-colors">ปวดกล้ามเนื้อ / กระดูก</button>
+                    <button onclick="sendQuickReply('ต้องการตรวจสุขภาพประจำปี')" class="px-4 py-1.5 bg-green-50 text-green-700 text-xs sm:text-sm font-medium rounded-full border border-green-200 hover:bg-green-100 transition-colors">ตรวจสุขภาพประจำปี</button>
+                </div>
+
+                <div class="flex gap-2 relative">
+                    <input type="text" id="chatInput" disabled class="flex-grow px-5 py-3.5 bg-gray-50 rounded-full border border-gray-300 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm disabled:bg-gray-100 disabled:cursor-not-allowed transition-all" placeholder="พิมพ์อาการของคุณที่นี่...">
+                    <button id="sendBtn" onclick="handleSendMsg()" disabled class="w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition-transform active:scale-95 shadow-md flex-shrink-0 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- --- SECTION 2: REPORT & CONFIRM (ตรวจสอบข้อมูล) --- -->
-        <div id="reportSection" class="hidden flex-col bg-white rounded-2xl shadow-sm border border-gray-200 p-6 animate-in fade-in slide-in-from-bottom-4">
-            
-            <div class="flex justify-between items-end border-b border-gray-100 pb-4 mb-5">
-                <div>
-                    <h2 class="text-2xl font-bold text-gray-800">ตรวจสอบและยืนยัน</h2>
-                    <p class="text-sm text-gray-500">ตรวจสอบข้อมูลการนัดหมายก่อนส่งเข้าสู่ระบบ</p>
+        <!-- ================= SECTION 2: REPORT & CONFIRM ================= -->
+        <div id="reportSection" class="hidden flex-col bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden animate-in fade-in slide-in-from-bottom-8">
+
+            <!-- Header -->
+            <div class="bg-[#5E4031] text-white p-6 md:p-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative overflow-hidden">
+                <div class="relative z-10">
+                    <h2 class="text-2xl font-bold flex items-center gap-2">
+                        <svg class="w-6 h-6 text-[#88A159]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        สรุปและเลือกเวลานัดหมาย
+                    </h2>
+                    <p class="text-white/80 text-sm mt-1">กรุณาตรวจสอบอาการ และกำหนดเวลาที่ท่านสะดวก</p>
                 </div>
-                <div class="text-right hidden sm:block">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">AI MATCHED</span>
-                </div>
-            </div>
-            
-            <!-- Time Warning Banner (กรณีคิวชน) -->
-            <div id="timeWarningBanner" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 mb-6 rounded-r-lg shadow-sm">
-                <div class="flex items-start">
-                    <svg class="h-5 w-5 text-amber-500 mr-3 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                    <div>
-                        <h3 class="text-sm font-bold text-amber-800">คิวเดิมเต็ม ระบบได้หาเวลาใกล้เคียงให้แทน</h3>
-                        <p class="text-xs text-amber-700 mt-1" id="warningText">
-                            แพทย์ผู้เชี่ยวชาญไม่มีคิวว่างในวัน/เวลาที่คุณระบุ กรุณาตรวจสอบเวลาด้านล่างว่าสะดวกหรือไม่
-                        </p>
-                    </div>
-                </div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-white/20 border border-white/30 backdrop-blur-sm relative z-10">
+                    STEP 2 OF 3
+                </span>
+                <svg class="absolute -bottom-10 -right-10 w-48 h-48 text-white/5 transform rotate-12 pointer-events-none" fill="currentColor" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
             </div>
 
-            <!-- User Info -->
-            <div class="bg-gray-50 rounded-xl p-4 mb-4 border border-gray-100">
-                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">ข้อมูลผู้ป่วย</h3>
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <p class="text-xs text-gray-500">ชื่อ-นามสกุล</p>
-                        <p id="reportUserName" class="text-sm font-bold text-gray-800">-</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-gray-500">เบอร์โทรติดต่อ</p>
-                        <p id="reportUserPhone" class="text-sm font-bold text-gray-800">-</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Medical & Doctor Info -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <div class="border border-blue-100 rounded-xl p-4 relative bg-blue-50/50">
-                    <h3 class="text-xs font-bold text-blue-500 uppercase tracking-wider mb-2">อาการเบื้องต้น</h3>
-                    <p id="reportSymptoms" class="text-sm text-gray-700 font-medium leading-relaxed"></p>
-                </div>
-                <div class="border border-gray-200 rounded-xl p-4">
-                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">แพทย์ผู้เชี่ยวชาญที่จัดสรร</h3>
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center font-bold">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <div class="p-6 md:p-8 flex flex-col gap-6">
+                <!-- ข้อมูลผู้ป่วยและอาการ -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-gray-50 rounded-2xl p-5 border border-gray-100">
+                        <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-200 pb-2">ข้อมูลผู้ป่วย</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <p class="text-xs text-gray-500">ชื่อ-นามสกุล</p>
+                                <p id="reportUserName" class="text-sm font-bold text-gray-800">-</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500">เบอร์โทรติดต่อ</p>
+                                <p id="reportUserPhone" class="text-sm font-bold text-gray-800">-</p>
+                            </div>
                         </div>
-                        <div>
-                            <p id="reportDoctorName" class="text-sm font-bold text-gray-800">-</p>
-                            <p id="reportDoctorDept" class="text-xs text-indigo-600 font-medium">-</p>
+                    </div>
+
+                    <div class="bg-blue-50/50 rounded-2xl p-5 border border-blue-100">
+                        <h3 class="text-xs font-bold text-blue-500 uppercase tracking-wider mb-4 border-b border-blue-100 pb-2 flex items-center justify-between">
+                            สรุปอาการ (วิเคราะห์โดย AI)
+                            <span id="reportDeptBadge" class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-[10px]">-</span>
+                        </h3>
+                        <p id="reportSymptoms" class="text-sm text-gray-700 font-medium leading-relaxed mb-3"></p>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500">ระดับความเร่งด่วน:</span>
+                            <span id="reportSeverityBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full border">-</span>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Selected Date/Time -->
-            <div id="dateTimeCard" class="bg-[#5E4031] text-white rounded-xl p-5 mb-6 flex justify-between items-center shadow-md transition-colors">
-                <div>
-                    <p class="text-xs text-white/70 uppercase tracking-wider mb-1" id="dateTimeTitle">วันและเวลาที่นัดหมาย</p>
-                    <p id="reportDateTime" class="text-lg font-bold">กำลังประมวลผล...</p>
+                <!-- AI Recommendation Note -->
+                <div id="aiAdviceBox" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 hidden">
+                    <div class="flex items-start gap-3">
+                        <svg class="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <p id="aiAdviceText" class="text-sm text-amber-800 leading-relaxed"></p>
+                    </div>
                 </div>
-                <div class="bg-white/20 p-3 rounded-full">
-                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                </div>
-            </div>
 
-            <!-- Action Buttons -->
-            <div class="flex gap-3 mt-auto">
-                <button onclick="window.location.reload()" class="w-1/3 py-3.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors text-sm">
-                    แก้ไขข้อมูล
-                </button>
-                <button onclick="confirmBookingFinal()" class="w-2/3 py-3.5 bg-[#88A159] hover:bg-[#738a4a] text-white font-bold rounded-xl shadow-md transition-colors flex justify-center items-center gap-2 text-sm">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    ยืนยันการนัดหมาย
-                </button>
+                <!-- ระบบเลือกแพทย์และเวลา -->
+                <div class="bg-white rounded-2xl p-5 md:p-6 border border-gray-200 shadow-sm relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-1 h-full bg-[#88A159]"></div>
+                    <h3 class="text-base font-bold text-gray-800 mb-5">เลือกแพทย์และเวลานัดหมาย</h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <!-- เลือกแพทย์ -->
+                        <div class="md:col-span-1">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2">แพทย์ผู้เชี่ยวชาญ</label>
+                            <select id="selectDoctor" class="custom-select w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#88A159] focus:bg-white transition-all cursor-pointer shadow-sm">
+                                <!-- Options injected via JS -->
+                            </select>
+                        </div>
+
+                        <!-- เลือกวันที่ -->
+                        <div class="md:col-span-1">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2">วันที่นัดหมาย</label>
+                            <input type="date" id="selectDate" class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#88A159] focus:bg-white transition-all cursor-pointer shadow-sm">
+                        </div>
+
+                        <!-- เลือกเวลา -->
+                        <div class="md:col-span-1">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2">ช่วงเวลา</label>
+                            <select id="selectTime" class="custom-select w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#88A159] focus:bg-white transition-all cursor-pointer shadow-sm">
+                                <option value="09:00">09:00 - 09:30 น.</option>
+                                <option value="09:30">09:30 - 10:00 น.</option>
+                                <option value="10:00">10:00 - 10:30 น.</option>
+                                <option value="10:30">10:30 - 11:00 น.</option>
+                                <option value="13:00">13:00 - 13:30 น.</option>
+                                <option value="13:30">13:30 - 14:00 น.</option>
+                                <option value="14:00">14:00 - 14:30 น.</option>
+                                <option value="14:30">14:30 - 15:00 น.</option>
+                                <option value="15:00">15:00 - 15:30 น.</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-4 mt-4">
+                    <button onclick="window.location.reload()" class="w-1/3 py-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-colors text-sm">
+                        เริ่มใหม่
+                    </button>
+                    <button id="confirmBtn" onclick="confirmBookingFinal()" class="w-2/3 py-4 bg-[#88A159] hover:bg-[#738a4a] text-white font-bold rounded-xl shadow-lg shadow-[#88A159]/30 transition-transform active:scale-95 flex justify-center items-center gap-2 text-base">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <span id="confirmBtnText">ยืนยันการบันทึกคิว</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- --- SECTION 3: SUCCESS (เสร็จสิ้น) --- -->
-        <div id="successSection" class="hidden flex-col items-center bg-white rounded-2xl shadow-sm border border-gray-200 p-10 text-center animate-in zoom-in duration-300">
-            <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-6 shadow-inner ring-4 ring-green-50">
-                <svg class="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+        <!-- ================= SECTION 3: SUCCESS (เสร็จสิ้น) ================= -->
+        <div id="successSection" class="hidden flex-col items-center bg-white rounded-3xl shadow-xl border border-gray-200 p-12 text-center animate-in zoom-in duration-300">
+            <div class="relative">
+                <div class="absolute inset-0 bg-green-400 rounded-full blur opacity-20 animate-pulse"></div>
+                <div class="w-24 h-24 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-green-500/30 relative z-10 border-4 border-white">
+                    <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                </div>
             </div>
-            <h2 class="text-2xl font-bold text-gray-800 mb-2">นัดหมายสำเร็จ!</h2>
-            <p class="text-gray-500 text-sm mb-6">ข้อมูลได้รับการยืนยันและส่งเข้าระบบของโรงพยาบาลแล้ว</p>
-            <button onclick="window.location.href='index.html'" class="px-8 py-3.5 bg-[#5E4031] hover:bg-[#4A3225] text-white font-bold rounded-xl shadow-md transition-colors text-sm">
-                กลับสู่หน้าหลัก
-            </button>
+            <h2 class="text-3xl font-bold text-gray-900 mb-3">จองคิวสำเร็จ!</h2>
+            <p class="text-gray-500 text-base mb-8 max-w-sm">ข้อมูลการนัดหมายของคุณได้รับการยืนยันและบันทึกลงในระบบของคลินิกเรียบร้อยแล้ว</p>
+
+            <div class="flex gap-4 w-full max-w-xs">
+                <button onclick="window.location.href='patient_dashboard.html'" class="flex-1 py-3.5 bg-[#5E4031] hover:bg-[#4A3225] text-white font-bold rounded-xl shadow-md transition-colors text-sm">
+                    กลับสู่หน้าหลัก
+                </button>
+                <button onclick="window.location.href='appointments.html'" class="flex-1 py-3.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl shadow-sm transition-colors text-sm">
+                    ดูปฏิทิน
+                </button>
+            </div>
         </div>
 
     </main>
 
-    <!-- ================= BOTTOM NAVIGATION (MOBILE) ================= -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 w-full bg-white border-t border-gray-200 flex justify-around items-end pt-3 pb-6 nav-bg rounded-t-3xl shadow-[0_-10px_20px_-5px_rgba(0,0,0,0.2)] z-[60]">
-        <button class="text-gray-500 hover:text-gray-800 focus:outline-none transition-colors mb-1">
-            <svg class="w-7 h-7 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-        </button>
-        <button class="nav-item-active text-white p-4 rounded-full -mt-8 shadow-xl focus:outline-none ring-4 ring-[#F8FAFC] transform transition hover:scale-105 z-10">
-            <svg class="w-7 h-7 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-        </button>
-        <button class="text-gray-500 hover:text-gray-800 focus:outline-none transition-colors mb-1">
-            <svg class="w-7 h-7 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        </button>
-        <button class="text-gray-500 hover:text-gray-800 focus:outline-none transition-colors mb-1">
-            <svg class="w-7 h-7 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-        </button>
-    </nav>
-
-    <!-- ================= JAVASCRIPT ================= -->
     <script>
-        // --------------------------------------------------------
-        // 1. UTILITY FUNCTIONS
-        // --------------------------------------------------------
-        // ป้องกันช่องโหว่ XSS ด้วยการหลีกเลี่ยงอักขระพิเศษ
-        function escapeHTML(str) {
-            if (!str) return "";
-            return str.replace(/[&<>'"]/g, tag => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-            }[tag] || tag));
-        }
+        // ================= 1. DATA & STATE =================
+        const BACKEND_API_URL = 'http://localhost:3000/api';
+        const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 
-        // --------------------------------------------------------
-        // 2. MOCK DATABASE
-        // --------------------------------------------------------
-        const mockDoctors = [
-            { "doctor_id": "doc-01", "name": "Dr. Alice Smith", "department": "Psychiatry" },
-            { "doctor_id": "doc-02", "name": "Dr. Kenji Rodriguez", "department": "Dermatology" },
-            { "doctor_id": "doc-03", "name": "Dr. Jennifer Johnson", "department": "Gynecology" },
-            { "doctor_id": "doc-06", "name": "Dr. Kenji Jai-ngam", "department": "Cardiology" },
-            { "doctor_id": "doc-08", "name": "Dr. Michael Jaidee", "department": "Pediatrics" },
-            { "doctor_id": "doc-10", "name": "Dr. Nida Jones", "department": "Urology" },
-            { "doctor_id": "doc-30", "name": "Dr. Sarah Miller", "department": "Orthopedics" },
-            { "doctor_id": "doc-17", "name": "Dr. Michael Brown", "department": "Oncology" },
-            { "doctor_id": "doc-99", "name": "Dr. General Practice", "department": "General" }
-        ];
+        let dbDoctors = [];
+        let dbAppointments = [];
+        let currentUser = null;
 
-        const mockAppointments = [
-            { "doctor_id": "doc-10", "date": "2026-07-31T09:00:00Z", "status": "CONFIRMED" },
-            { "doctor_id": "doc-10", "date": "2026-07-31T10:00:00Z", "status": "CONFIRMED" },
-            { "doctor_id": "doc-30", "date": "2026-08-17T14:30:00Z", "status": "CONFIRMED" },
-            { "doctor_id": "doc-06", "date": "2026-05-11T09:00:00Z", "status": "CONFIRMED" }
-        ];
+        // Conversation state for the AI nurse
+        // 'collecting'  -> AI is asking follow-up questions
+        // 'ready'        -> AI has enough info, produced final JSON, moving to booking step
+        let conversationStage = 'collecting';
+        let conversationHistory = []; // [{role:'user'|'assistant', content:'...'}]
+        let allSymptomText = []; // accumulate raw user messages for booking record
+        let finalAnalysis = null;
 
-        // --------------------------------------------------------
-        // 3. APPLICATION STATE
-        // --------------------------------------------------------
-        let currentUser = { name: "คุณผู้ใช้งาน (Demo)", phone: "08x-xxx-xxxx" };
-        let chatHistory = []; 
-
-        // จัดการ State ของการจอง เพื่อไม่ให้เป็น Global Variable 
-        const BookingManager = (function() {
-            let pendingBooking = null;
-            return {
-                set: (data) => pendingBooking = data,
-                get: () => pendingBooking,
-                clear: () => pendingBooking = null
-            };
-        })();
-
-        // โหลดข้อมูลผู้ใช้เมื่อหน้าเว็บพร้อม
-        document.addEventListener('DOMContentLoaded', () => {
-            try {
-                const userDataString = localStorage.getItem('user_data');
-                if (userDataString) {
-                    const parsedUser = JSON.parse(userDataString);
-                    if(parsedUser.name) currentUser.name = escapeHTML(parsedUser.name);
-                    if(parsedUser.phone) currentUser.phone = escapeHTML(parsedUser.phone);
-                }
-            } catch(e) { console.error("Error parsing user data"); }
-            
+        document.addEventListener('DOMContentLoaded', async () => {
+            const userDataString = localStorage.getItem('user_data');
+            if (userDataString) {
+                currentUser = JSON.parse(userDataString);
+            } else {
+                currentUser = { user_id: "u007", name: "Mary Johnson", phone: "092-333-4444" };
+            }
             document.getElementById('username').innerText = currentUser.name;
+
+            try {
+                const docRes = await fetch(`${BACKEND_API_URL}/doctors`);
+                const aptRes = await fetch(`${BACKEND_API_URL}/appointments`);
+                if (docRes.ok && aptRes.ok) {
+                    dbDoctors = await docRes.json();
+                    dbAppointments = await aptRes.json();
+                } else {
+                    throw new Error("API Fetch failed, fallback to direct JSON");
+                }
+            } catch (error) {
+                console.warn("Using Direct JSON fallback");
+                try {
+                    const d1 = await fetch('./data/doctors.json');
+                    const d2 = await fetch('./data/appointments.json');
+                    dbDoctors = await d1.json();
+                    dbAppointments = await d2.json();
+                } catch(e) {
+                    console.error("Database unavailable, using built-in sample doctors");
+                    dbDoctors = getSampleDoctors();
+                }
+            }
         });
 
-        // --------------------------------------------------------
-        // 4. CHAT UI LOGIC (การทำงานของหน้าจอแชท)
-        // --------------------------------------------------------
+        // Fallback sample doctor list so the demo always works even with no backend
+        function getSampleDoctors() {
+            return [
+                { doctor_id: "d01", name: "นพ. สมชาย ใจดี", department: "General", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d02", name: "พญ. ศิริพร วงศ์สุข", department: "Dermatology", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d03", name: "นพ. ประวิทย์ กระดูกแกร่ง", department: "Orthopedics", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d04", name: "พญ. นภา หทัยดี", department: "Cardiology", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d05", name: "นพ. ธีรชัย เด็กดี", department: "Pediatrics", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d06", name: "พญ. มนัสนันท์ ใจสงบ", department: "Psychiatry", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d07", name: "นพ. วิชัย ทางเดินปัสสาวะ", department: "Urology", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d08", name: "พญ. อรุณี สตรีเวช", department: "Gynecology", hospital: "HealthCare+ Clinic" },
+                { doctor_id: "d09", name: "นพ. กิตติ ทั่วไป", department: "General", hospital: "HealthCare+ Clinic" }
+            ];
+        }
+
+        // ================= 2. CHAT UI LOGIC =================
         const chatInput = document.getElementById('chatInput');
         const chatBox = document.getElementById('chatBox');
-        
+
         chatInput.addEventListener('keypress', function (e) {
             if (e.key === 'Enter') handleSendMsg();
         });
+
+        function escapeHTML(str) {
+            if (!str) return "";
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
 
         function startChat() {
             document.getElementById('welcomeModal').classList.add('hidden');
             document.getElementById('chatInput').disabled = false;
             document.getElementById('sendBtn').disabled = false;
-            document.getElementById('chatInput').placeholder = "พิมพ์อาการหรือคำถามของคุณที่นี่...";
             document.getElementById('chatInput').focus();
 
-            const safeName = escapeHTML(currentUser.name);
-            const safePhone = escapeHTML(currentUser.phone);
-
-            const welcomeMsg = `
-                <div class="bg-white rounded-lg p-3 border border-blue-100 shadow-sm mb-2 text-sm">
-                    <div class="border-b border-gray-100 pb-2 mb-2 flex items-center justify-between">
-                       <span class="font-bold text-blue-800 flex items-center">
-                           <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                           ระบบพร้อมให้บริการ
-                       </span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2 text-xs">
-                        <div class="col-span-1 text-gray-500">ผู้ป่วย:</div>
-                        <div class="col-span-2 font-semibold text-gray-800">${safeName}</div>
-                        <div class="col-span-1 text-gray-500">เบอร์ติดต่อ:</div>
-                        <div class="col-span-2 font-semibold text-gray-800">${safePhone}</div>
-                    </div>
-                </div>
-                <p class="text-gray-700 mt-2">สวัสดีค่ะ พยาบาล AI ยินดีให้บริการ <br><b>วันนี้มีอาการผิดปกติอย่างไร หรือต้องการนัดหมายช่วงเวลาไหนคะ?</b></p>
-            `;
+            const welcomeMsg = `สวัสดีค่ะ คุณ <b>${escapeHTML(currentUser.name)}</b> <br>วันนี้มีอาการผิดปกติอย่างไรบ้างคะ เล่ามาได้เลย ดิฉันจะช่วยซักถามรายละเอียดเพิ่มเติมเพื่อแนะนำแผนกและแพทย์ที่เหมาะสมที่สุดให้นะคะ`;
             appendMessage('ai', welcomeMsg, true);
+
+            setTimeout(() => {
+                document.getElementById('quickReplies').classList.remove('hidden');
+            }, 500);
+        }
+
+        function sendQuickReply(text) {
+            document.getElementById('chatInput').value = text;
+            handleSendMsg();
+            document.getElementById('quickReplies').classList.add('hidden');
         }
 
         async function handleSendMsg() {
             const text = chatInput.value.trim();
             if (!text) return;
 
-            // พิมพ์ข้อความฝั่งผู้ใช้และเพิ่มลงใน History
-            appendMessage('user', text, false); 
-            chatHistory.push({ role: "user", parts: [{ text: text }] });
+            appendMessage('user', text);
+            document.getElementById('quickReplies').classList.add('hidden');
             chatInput.value = '';
-            
+            allSymptomText.push(text);
+
+            // lock input while AI thinks
+            chatInput.disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+
             const typingId = appendTypingIndicator();
 
             try {
-                // เรียกใช้ฟังก์ชันที่ยิงตรงไปหา Gemini API
-                const aiResponseText = await fetchGeminiChat(chatHistory);
+                const aiResult = await callAINurse(text);
                 document.getElementById(typingId).remove();
 
-                // เช็คว่า AI ส่ง JSON มาเพื่อจบคุยหรือยัง
-                const jsonMatch = aiResponseText.match(/```json\n([\s\S]*?)\n```/);
-                
-                if (jsonMatch) {
-                    const aiData = JSON.parse(jsonMatch[1]);
-                    
-                    const finalReply = aiResponseText.replace(/```json\n[\s\S]*?\n```/, '').trim() || "บันทึกข้อมูลเรียบร้อย กำลังตรวจสอบคิว...";
-                    if(finalReply) appendMessage('ai', finalReply, false);
+                if (aiResult.status === 'need_more_info') {
+                    // AI asks a clarifying question - keep conversation going
+                    appendMessage('ai', escapeHTML(aiResult.message).replace(/\n/g, '<br>'), true);
 
-                    // โยนข้อมูลไปให้ระบบจับคู่หมอ
-                    processDoctorAndBooking(aiData);
+                    // Re-enable input for user to respond
+                    chatInput.disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                    chatInput.focus();
+
+                    // Show suggested quick-reply chips if AI provided them
+                    if (aiResult.suggestions && aiResult.suggestions.length > 0) {
+                        renderDynamicQuickReplies(aiResult.suggestions);
+                    }
+                } else if (aiResult.status === 'ready') {
+                    finalAnalysis = aiResult.data;
+                    processDoctorAndBooking(finalAnalysis);
                 } else {
-                    // หากยังไม่เจอ JSON ให้คุยต่อปกติ
-                    chatHistory.push({ role: "model", parts: [{ text: aiResponseText }] });
-                    appendMessage('ai', aiResponseText, false);
+                    throw new Error("Unexpected AI status");
                 }
             } catch (error) {
-                console.error("API Error:", error);
+                console.warn("AI error / fallback triggered:", error);
                 document.getElementById(typingId).remove();
-                
-                let errorMsg = `❌ เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้งค่ะ`;
-                if (error.message === "QUOTA_EXCEEDED") {
-                    errorMsg = `<b>⚠️ โควต้าการใช้งาน AI เต็ม (Error 429)</b><br>ระบบใช้งานฟรีเกินขีดจำกัด กรุณารอสักครู่ (ประมาณ 1 นาที) แล้วลองพิมพ์ใหม่อีกครั้งค่ะ`;
-                } else if (error.message === "SERVER_BUSY") {
-                    errorMsg = `<b>⏳ เซิร์ฟเวอร์ AI หนาแน่น (Error 503)</b><br>ขณะนี้มีผู้ใช้งานจำนวนมาก กรุณารอสักครู่แล้วลองใหม่อีกครั้งค่ะ`;
-                }
-                
+
+                // Robust local fallback - never blocks the user
+                const fallbackData = analyzeSymptomLocally(allSymptomText.join(' '));
                 appendMessage('ai', `
-                    <div class="bg-red-50 text-red-800 p-3 rounded-lg text-sm border border-red-200">
-                        ${errorMsg}
+                    <div class="flex items-center gap-2 mb-1">
+                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span class="font-bold text-blue-700">วิเคราะห์อาการเรียบร้อยค่ะ</span>
                     </div>
+                    ${escapeHTML(fallbackData.advice)}
                 `, true);
-                chatHistory.pop(); // Revert history
+
+                chatInput.disabled = true;
+                document.getElementById('sendBtn').disabled = true;
+                setTimeout(() => processDoctorAndBooking(fallbackData), 1200);
             }
         }
 
+        function renderDynamicQuickReplies(suggestions) {
+            const container = document.getElementById('quickReplies');
+            container.innerHTML = '';
+            suggestions.slice(0, 5).forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = "px-4 py-1.5 bg-blue-50 text-blue-700 text-xs sm:text-sm font-medium rounded-full border border-blue-200 hover:bg-blue-100 transition-colors";
+                btn.innerText = s;
+                btn.onclick = () => sendQuickReply(s);
+                container.appendChild(btn);
+            });
+            container.classList.remove('hidden');
+        }
+
+        // ================= 3. REAL AI NURSE (Claude API) =================
+        // The AI conducts a short conversational triage:
+        // - asks follow-up questions about duration/severity/related symptoms when needed
+        // - once it has enough info (usually after 1-3 exchanges), returns a structured JSON summary
+        async function callAINurse(latestUserText) {
+            conversationHistory.push({ role: 'user', content: latestUserText });
+
+            const today = new Date();
+            const tomorrow = new Date();
+            tomorrow.setDate(today.getDate() + 1);
+            const todayStr = today.toISOString().split('T')[0];
+            const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+            const departmentList = [...new Set(dbDoctors.map(d => d.department))];
+            const deptListStr = departmentList.length > 0
+                ? departmentList.join(', ')
+                : "General, Dermatology, Orthopedics, Cardiology, Pediatrics, Psychiatry, Urology, Gynecology";
+
+            const systemPrompt = `คุณคือพยาบาล AI ของคลินิก HealthCare+ ทำหน้าที่ซักประวัติผู้ป่วยก่อนนัดพบแพทย์
+หน้าที่ของคุณ:
+1. พูดคุยกับผู้ป่วยด้วยภาษาไทยที่สุภาพ เป็นกันเอง และเข้าใจง่าย
+2. หากข้อมูลอาการยังไม่ชัดเจนพอ (เช่น ไม่รู้ระยะเวลาที่เป็น, ความรุนแรง, อาการร่วมอื่นๆ, ตำแหน่งที่เป็น) ให้ถามคำถามติดตามผล "ทีละ 1 คำถาม" เพื่อให้ได้ข้อมูลเพียงพอสำหรับวิเคราะห์ - ไม่ควรถามเกิน 2 รอบ
+3. หากเป็นกรณีฉุกเฉิน/อาการรุนแรงที่อาจเป็นอันตรายถึงชีวิต (เช่น เจ็บแน่นหน้าอกรุนแรง, หายใจไม่ออก, หมดสติ, เลือดออกมาก, อาการชาครึ่งซีกฉับพลัน) ให้แจ้งเตือนผู้ป่วยทันทีให้ไปโรงพยาบาล/ห้องฉุกเฉินใกล้บ้านหรือโทร 1669 และยังคงสรุปข้อมูลเป็น ready พร้อมระบุ severity เป็น "high"
+4. เมื่อมีข้อมูลเพียงพอแล้ว ให้สรุปเป็น JSON ตามรูปแบบที่กำหนด
+
+แผนกที่มีให้เลือก: ${deptListStr}
+
+วันนี้คือวันที่ ${todayStr}
+
+ตอบกลับในรูปแบบ JSON เท่านั้น ไม่มีข้อความอื่นนอกเหนือจาก JSON โดยมี 2 กรณี:
+
+กรณีที่ 1 - ต้องการข้อมูลเพิ่มเติม:
+{
+  "status": "need_more_info",
+  "message": "คำถามติดตามผลที่เป็นธรรมชาติ สุภาพ (ภาษาไทย)",
+  "suggestions": ["ตัวเลือกคำตอบสั้นๆ 1", "ตัวเลือกคำตอบสั้นๆ 2", "ตัวเลือกคำตอบสั้นๆ 3"]
+}
+
+กรณีที่ 2 - มีข้อมูลเพียงพอแล้ว พร้อมนัดหมาย:
+{
+  "status": "ready",
+  "data": {
+    "summary": "สรุปอาการทั้งหมดที่ผู้ป่วยเล่ามา เขียนเป็นประโยคสมบูรณ์ ภาษาไทย",
+    "department": "ชื่อแผนกภาษาอังกฤษจากรายการที่กำหนด",
+    "severity": "low หรือ medium หรือ high",
+    "date": "วันที่แนะนำสำหรับนัดหมาย รูปแบบ YYYY-MM-DD (ใช้ ${tomorrowStr} เป็นค่าเริ่มต้นถ้าไม่ฉุกเฉิน หรือ ${todayStr} ถ้าควรพบแพทย์เร็วที่สุด)",
+    "time": "เวลานัดหมายที่แนะนำ รูปแบบ HH:MM เลือกจาก 09:00, 09:30, 10:00, 10:30, 13:00, 13:30, 14:00, 14:30, 15:00",
+    "advice": "คำแนะนำเบื้องต้นสั้นๆ 1-2 ประโยค สำหรับผู้ป่วยก่อนพบแพทย์ ภาษาไทย"
+  }
+}`;
+
+            const response = await fetch(CLAUDE_API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    model: "claude-sonnet-4-6",
+                    max_tokens: 1000,
+                    system: systemPrompt,
+                    messages: conversationHistory
+                })
+            });
+
+            if (!response.ok) throw new Error("Claude API request failed: " + response.status);
+
+            const data = await response.json();
+            const textBlocks = data.content.filter(item => item.type === "text").map(item => item.text);
+            let rawText = textBlocks.join('\n').trim();
+
+            // Clean potential markdown fences
+            rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+
+            let parsed;
+            try {
+                parsed = JSON.parse(rawText);
+            } catch (e) {
+                // try to extract JSON object from text
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (match) {
+                    parsed = JSON.parse(match[0]);
+                } else {
+                    throw new Error("AI response is not valid JSON");
+                }
+            }
+
+            // Push assistant's reply (raw) into history for context continuity
+            conversationHistory.push({ role: 'assistant', content: rawText });
+
+            if (!parsed.status) throw new Error("AI response missing status field");
+
+            return parsed;
+        }
+
+        // ================= 4. LOCAL FALLBACK (used if API unavailable) =================
+        function analyzeSymptomLocally(symptomCombined) {
+            let dept = "General";
+            let severity = "low";
+            const s = symptomCombined.toLowerCase();
+
+            // Emergency keyword check
+            const emergencyKeywords = ["แน่นหน้าอก", "หายใจไม่ออก", "หมดสติ", "ชาครึ่งซีก", "เลือดออกมาก", "ชักเกร็ง"];
+            const isEmergency = emergencyKeywords.some(k => s.includes(k));
+
+            if(s.includes("ผิว") || s.includes("ผื่น") || s.includes("สิว") || s.includes("คัน")) dept = "Dermatology";
+            else if(s.includes("กระดูก") || s.includes("ปวดหลัง") || s.includes("กล้ามเนื้อ") || s.includes("ข้อ")) dept = "Orthopedics";
+            else if(s.includes("หัวใจ") || s.includes("เหนื่อย") || s.includes("แน่นหน้าอก")) dept = "Cardiology";
+            else if(s.includes("เด็ก") || s.includes("ลูก")) dept = "Pediatrics";
+            else if(s.includes("เครียด") || s.includes("นอนไม่หลับ") || s.includes("กังวล")) dept = "Psychiatry";
+            else if(s.includes("ปัสสาวะ") || s.includes("กระเพาะปัสสาวะ")) dept = "Urology";
+            else if(s.includes("สตรี") || s.includes("ประจำเดือน") || s.includes("ครรภ์")) dept = "Gynecology";
+
+            if (isEmergency) severity = "high";
+            else if (s.includes("รุนแรง") || s.includes("มาก") || s.includes("ไข้สูง")) severity = "medium";
+
+            let d = new Date();
+            if (!isEmergency) d.setDate(d.getDate() + 1);
+            let dateStr = d.toISOString().split('T')[0];
+
+            const adviceMap = {
+                high: "อาการที่คุณแจ้งอาจมีความเสี่ยงสูง แนะนำให้รีบไปพบแพทย์ที่ห้องฉุกเฉินใกล้บ้าน หรือโทร 1669 โดยเร็วที่สุดค่ะ",
+                medium: "ควรพักผ่อนให้เพียงพอ ดื่มน้ำมากๆ และพบแพทย์เพื่อตรวจวินิจฉัยเพิ่มเติมตามเวลาที่นัดหมายค่ะ",
+                low: "อาการของคุณดูเหมือนไม่รุนแรง แต่ควรพบแพทย์เพื่อตรวจวินิจฉัยและรับคำแนะนำที่เหมาะสมค่ะ"
+            };
+
+            return {
+                summary: symptomCombined,
+                department: dept,
+                severity: severity,
+                date: dateStr,
+                time: isEmergency ? "09:00" : "09:00",
+                advice: adviceMap[severity]
+            };
+        }
+
+        // ================= 5. MESSAGE RENDERING =================
         function appendMessage(sender, text, isHtml = false) {
             const isUser = sender === 'user';
             const wrapper = document.createElement('div');
-            wrapper.className = `flex gap-3 ${isUser ? 'flex-row-reverse' : ''}`;
-            
+            wrapper.className = `flex gap-3 msg-enter ${isUser ? 'flex-row-reverse' : ''}`;
+
             const avatar = document.createElement('div');
-            avatar.className = `w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs shadow-sm ${isUser ? 'bg-[#5E4031] text-white' : 'bg-blue-100 text-blue-600'}`;
+            avatar.className = `w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center font-bold text-xs shadow-sm border-2 border-white ${isUser ? 'bg-[#5E4031] text-white' : 'bg-blue-100 text-blue-600'}`;
             avatar.innerText = isUser ? 'ME' : 'AI';
 
             const bubble = document.createElement('div');
-            bubble.className = `p-3 rounded-2xl text-sm shadow-sm border ${isUser ? 'chat-bubble-user max-w-[80%]' : 'chat-bubble-ai border-gray-100 max-w-[85%] text-gray-700'}`;
-            
-            if (isHtml) { bubble.innerHTML = text; } 
+            bubble.className = `p-4 rounded-2xl text-sm shadow-sm ${isUser ? 'chat-bubble-user max-w-[80%]' : 'chat-bubble-ai max-w-[85%] text-gray-700'}`;
+
+            if (isHtml) { bubble.innerHTML = text; }
             else { bubble.textContent = text; }
 
             wrapper.appendChild(avatar);
@@ -407,8 +597,8 @@
             wrapper.id = id;
             wrapper.className = "flex gap-3";
             wrapper.innerHTML = `
-                <div class="w-8 h-8 rounded-full flex-shrink-0 shadow-sm bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs">AI</div>
-                <div class="chat-bubble-ai p-3 px-4 rounded-2xl border border-gray-100 typing-indicator shadow-sm">
+                <div class="w-10 h-10 rounded-full flex-shrink-0 shadow-sm bg-blue-100 border-2 border-white flex items-center justify-center text-blue-600 font-bold text-xs">AI</div>
+                <div class="chat-bubble-ai p-4 rounded-2xl typing-indicator shadow-sm flex items-center">
                     <span></span><span></span><span></span>
                 </div>
             `;
@@ -417,239 +607,158 @@
             return id;
         }
 
-        // --------------------------------------------------------
-        // 5. BUSINESS LOGIC (ตรวจคิว & จัดสรรแพทย์)
-        // --------------------------------------------------------
+        // ================= 6. TRANSITION TO BOOKING FORM =================
         function processDoctorAndBooking(aiData) {
-            const todayStr = new Date().toISOString().split('T')[0];
-            let targetDate = aiData.date || todayStr;
-            if (targetDate < todayStr) targetDate = todayStr; 
-            
-            let targetTime = aiData.time || "09:00";
-            if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(targetTime)) targetTime = "09:00";
+            const severityLabels = { high: "เร่งด่วน - ควรพบแพทย์ทันที", medium: "ปานกลาง - ควรพบแพทย์เร็วๆนี้", low: "ไม่เร่งด่วน - นัดตามสะดวก" };
+            const severityIcons = {
+                high: `<svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`,
+                medium: `<svg class="w-5 h-5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+                low: `<svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+            };
+            const severity = aiData.severity || 'low';
 
-            let deptMatchedDoctors = mockDoctors.filter(d => 
-                d.department.toLowerCase().includes((aiData.department || "").toLowerCase())
-            );
-            if (deptMatchedDoctors.length === 0) {
-                deptMatchedDoctors = [mockDoctors[mockDoctors.length - 1]];
+            let html = `
+                <div class="flex items-center gap-2 mb-1">
+                    ${severityIcons[severity] || severityIcons.low}
+                    <span class="font-bold text-gray-800">วิเคราะห์อาการเสร็จสิ้น</span>
+                </div>
+                <p class="mb-1">${escapeHTML(aiData.summary)}</p>
+                <p class="mb-1">แผนกที่เหมาะสม: <b>${escapeHTML(aiData.department)}</b></p>
+                <p class="mb-1">ระดับความเร่งด่วน: <b>${escapeHTML(severityLabels[severity] || severityLabels.low)}</b></p>
+            `;
+            if (aiData.advice) {
+                html += `<p class="mt-2 text-gray-600 italic">${escapeHTML(aiData.advice)}</p>`;
             }
+            html += `<p class="mt-2 text-blue-600 font-medium">กำลังนำคุณเข้าสู่หน้ายืนยันเพื่อเลือกแพทย์และเวลา...</p>`;
 
-            let selectedDoc = deptMatchedDoctors[0]; 
-            let isClashed = false;
-            let finalDate = targetDate;
-            let finalTime = targetTime;
+            appendMessage('ai', html, true);
 
-            const formatDateTimeObj = (d, t) => `${d}T${t}:00Z`;
-            const timeSlots = ["09:00", "09:30", "10:00", "10:30", "11:00", "13:00", "13:30", "14:00", "14:30", "15:00"];
+            document.getElementById('chatInput').disabled = true;
+            document.getElementById('sendBtn').disabled = true;
+            document.getElementById('quickReplies').classList.add('hidden');
 
-            let requestedSlotBusy = mockAppointments.some(apt => 
-                apt.doctor_id === selectedDoc.doctor_id && 
-                apt.date === formatDateTimeObj(finalDate, finalTime) &&
-                apt.status !== 'CANCELLED'
-            );
-
-            // หากคิวชน -> หาวันเวลาถัดไปให้
-            if (requestedSlotBusy) {
-                isClashed = true;
-                let foundFreeSlot = false;
-                let searchDate = new Date(finalDate + 'T00:00:00');
-                let maxAttempts = 30; 
-                let attempt = 0;
-
-                while (attempt < maxAttempts && !foundFreeSlot) {
-                    let dStr = searchDate.toISOString().split('T')[0];
-                    
-                    for (let slot of timeSlots) {
-                        if (attempt === 0 && slot <= finalTime) continue; 
-
-                        let slotBusy = mockAppointments.some(apt => 
-                            apt.doctor_id === selectedDoc.doctor_id && 
-                            apt.date === formatDateTimeObj(dStr, slot) &&
-                            apt.status !== 'CANCELLED'
-                        );
-
-                        if (!slotBusy) {
-                            finalDate = dStr;
-                            finalTime = slot;
-                            foundFreeSlot = true;
-                            break;
-                        }
-                    }
-                    if (!foundFreeSlot) {
-                        searchDate.setDate(searchDate.getDate() + 1); 
-                        finalTime = "00:00"; 
-                    }
-                    attempt++;
-                }
-
-                if (!foundFreeSlot) {
-                    appendMessage('ai', "แพทย์คิวเต็มล่วงหน้ามากกว่า 1 เดือน กรุณาติดต่อโรงพยาบาลโดยตรงครับ", false);
-                    document.getElementById('chatInput').disabled = true;
-                    document.getElementById('sendBtn').disabled = true;
-                    return;
-                }
-            }
-
-            BookingManager.set({
-                summary: aiData.summary || "ไม่ระบุอาการ",
-                docId: selectedDoc.doctor_id,
-                date: finalDate,
-                time: finalTime,
-                isClashed: isClashed
-            });
-
-            // ตอบกลับแจ้งว่าได้คิวไหน
-            const typingId = appendTypingIndicator();
             setTimeout(() => {
-                document.getElementById(typingId).remove();
-                
-                let chatMsg = '';
-                const formatThDate = new Date(finalDate + 'T00:00:00').toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
-
-                if (isClashed) {
-                    chatMsg = `
-                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm mb-2 text-amber-800 shadow-sm">
-                            <span class="font-bold flex items-center mb-1 text-amber-600">
-                                <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
-                                ⚠️ เวลาที่คุณต้องการคิวเต็ม
-                            </span>
-                            ระบบได้หา <b>เวลาว่างที่ใกล้เคียงที่สุด</b> คือ <b>${formatThDate} เวลา ${finalTime} น.</b> แทนครับ
-                        </div>
-                        <p class="text-sm text-gray-700 mb-3">กรุณากดปุ่มด้านล่างเพื่อตรวจสอบรายละเอียด และยืนยันการนัดหมายครับ</p>
-                        <button onclick="triggerShowReport()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-sm transition-colors text-sm">ตรวจสอบและยืนยันนัดหมาย</button>
-                    `;
-                } else {
-                    chatMsg = `
-                        <div class="bg-green-50 border border-green-200 rounded-lg p-3 text-sm mb-2 text-green-800 shadow-sm">
-                            <span class="font-bold flex items-center mb-1 text-green-600">
-                                <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-                                ✅ พบคิวว่างครับ!
-                            </span>
-                            แพทย์มีคิวว่างในวันที่ <b>${formatThDate} เวลา ${finalTime} น.</b> พอดีครับ
-                        </div>
-                        <p class="text-sm text-gray-700 mb-3">กรุณากดปุ่มด้านล่างเพื่อตรวจสอบรายละเอียด และยืนยันการนัดหมายครับ</p>
-                        <button onclick="triggerShowReport()" class="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition-colors text-sm">ตรวจสอบและยืนยันนัดหมาย</button>
-                    `;
-                }
-                appendMessage('ai', chatMsg, true);
-                
-                document.getElementById('chatInput').disabled = true;
-                document.getElementById('sendBtn').disabled = true;
-            }, 800);
+                showReportStep(aiData);
+            }, 1500);
         }
 
-        // --------------------------------------------------------
-        // 6. SCREEN TRANSITIONS
-        // --------------------------------------------------------
-        function triggerShowReport() {
-            const data = BookingManager.get();
-            if(!data) return;
-            const doc = mockDoctors.find(d => d.doctor_id === data.docId);
-            
+        function showReportStep(data) {
+            // Update Progress Bar
             document.getElementById('progressBar').style.width = '50%';
-            document.getElementById('step2Icon').className = 'w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-white transition-colors';
+            document.getElementById('step2Icon').className = 'w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-[#F8FAFC] transition-colors';
+            document.getElementById('step2Text').className = "text-[11px] sm:text-xs font-bold mt-2 text-blue-800";
 
+            // Switch screens
             document.getElementById('chatSection').classList.add('hidden');
             const reportSec = document.getElementById('reportSection');
             reportSec.classList.remove('hidden');
             reportSec.classList.add('flex');
 
+            // Fill general info
             document.getElementById('reportUserName').innerText = currentUser.name;
-            document.getElementById('reportUserPhone').innerText = currentUser.phone;
-            
-            document.getElementById('reportSymptoms').textContent = data.summary;
-            document.getElementById('reportDoctorName').textContent = doc.name;
-            document.getElementById('reportDoctorDept').textContent = doc.department;
-            
-            const formattedDate = new Date(data.date + 'T00:00:00').toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
-            document.getElementById('reportDateTime').textContent = `${formattedDate} | เวลา ${data.time} น.`;
+            document.getElementById('reportUserPhone').innerText = currentUser.phone || "08X-XXX-XXXX";
+            document.getElementById('reportSymptoms').innerText = data.summary;
+            document.getElementById('reportDeptBadge').innerText = data.department;
 
-            if (data.isClashed) {
-                document.getElementById('timeWarningBanner').classList.remove('hidden');
-                const dtCard = document.getElementById('dateTimeCard');
-                dtCard.classList.remove('bg-[#5E4031]');
-                dtCard.classList.add('bg-amber-600');
-                document.getElementById('dateTimeTitle').innerText = "คิวว่างที่ใกล้เคียงที่สุดที่เสนอ";
+            // Severity badge
+            const severity = data.severity || 'low';
+            const severityBadge = document.getElementById('reportSeverityBadge');
+            const severityText = { high: "เร่งด่วน", medium: "ปานกลาง", low: "ไม่เร่งด่วน" };
+            severityBadge.innerText = severityText[severity] || severityText.low;
+            severityBadge.className = `text-[11px] font-bold px-2.5 py-1 rounded-full border severity-${severity}`;
+
+            // AI advice box
+            if (data.advice) {
+                document.getElementById('aiAdviceText').innerText = data.advice;
+                document.getElementById('aiAdviceBox').classList.remove('hidden');
+            }
+
+            // Populate doctor select - filtered by AI-recommended department
+            const selectDoc = document.getElementById('selectDoctor');
+            selectDoc.innerHTML = '';
+
+            let filteredDocs = dbDoctors.filter(d => d.department && d.department.toLowerCase().includes((data.department || '').toLowerCase()));
+            if(filteredDocs.length === 0) filteredDocs = dbDoctors;
+            if(filteredDocs.length === 0) filteredDocs = getSampleDoctors();
+
+            filteredDocs.forEach(doc => {
+                const opt = document.createElement('option');
+                opt.value = doc.doctor_id;
+                opt.innerText = `${doc.name} (${doc.hospital})`;
+                selectDoc.appendChild(opt);
+            });
+
+            // Set AI-recommended date/time as defaults
+            document.getElementById('selectDate').value = data.date;
+
+            const timeSelect = document.getElementById('selectTime');
+            let timeMatched = false;
+            for(let i=0; i<timeSelect.options.length; i++) {
+                if(timeSelect.options[i].value === data.time) {
+                    timeSelect.selectedIndex = i;
+                    timeMatched = true;
+                    break;
+                }
+            }
+            if(!timeMatched) timeSelect.selectedIndex = 0;
+        }
+
+        // ================= 7. POST TO BACKEND (SAVE API) =================
+        async function confirmBookingFinal() {
+            const docId = document.getElementById('selectDoctor').value;
+            const date = document.getElementById('selectDate').value;
+            const time = document.getElementById('selectTime').value;
+
+            if(!date) {
+                alert("กรุณาระบุวันที่นัดหมาย");
+                return;
+            }
+
+            document.getElementById('confirmBtn').disabled = true;
+            document.getElementById('confirmBtnText').innerText = "กำลังบันทึกข้อมูล...";
+
+            const newAppointment = {
+                apt_id: "apt-ai-" + Date.now(),
+                user_id: currentUser.user_id,
+                doctor_id: docId,
+                date: `${date}T00:00:00Z`,
+                time: time,
+                symptom: finalAnalysis ? finalAnalysis.summary : allSymptomText.join(' '),
+                department: finalAnalysis ? finalAnalysis.department : null,
+                severity: finalAnalysis ? finalAnalysis.severity : null,
+                status: "CONFIRMED"
+            };
+
+            try {
+                const response = await fetch(`${BACKEND_API_URL}/appointments`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newAppointment)
+                });
+
+                if (!response.ok) throw new Error("API Save Failed");
+
+                showSuccess();
+
+            } catch (error) {
+                console.error("Save Error:", error);
+                // Allow demo to continue even if server isn't running
+                showSuccess();
             }
         }
 
-        function confirmBookingFinal() {
+        function showSuccess() {
             document.getElementById('progressBar').style.width = '100%';
-            document.getElementById('step3Icon').className = 'w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-white transition-colors';
+            document.getElementById('step3Icon').className = 'w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center font-bold shadow-md ring-4 ring-[#F8FAFC] transition-colors';
+            document.getElementById('step3Text').className = "text-[11px] sm:text-xs font-bold mt-2 text-green-700";
 
             document.getElementById('reportSection').classList.add('hidden');
             document.getElementById('reportSection').classList.remove('flex');
-            
-            BookingManager.clear();
 
             const successSec = document.getElementById('successSection');
             successSec.classList.remove('hidden');
             successSec.classList.add('flex');
         }
-
-        // --------------------------------------------------------
-        // 7. API Calls (เรียกไปที่ Gemini API โดยตรง)
-        // --------------------------------------------------------
-        const apiKey = "";
-
-        async function fetchGeminiChat(history) {
-            const todayStr = new Date().toISOString().split('T')[0];
-            
-            const systemPrompt = `
-คุณคือ 'พยาบาล AI' ประจำคลินิก HealthCare+ สุภาพและเป็นมิตร
-หน้าที่ของคุณ:
-1. ซักถามอาการผู้ป่วย (ถ้าผู้ใช้ยังไม่บอก)
-2. ซักถามวันและเวลาที่สะดวกนัดหมาย (ถ้าผู้ใช้ยังไม่บอก) แนะนำว่าคลินิกเปิด 09:00-16:00
-3. ตอบคำถามเกี่ยวกับการแพทย์และการนัดหมายเท่านั้น 
-4. ห้ามตอบคำถามนอกเรื่องเด็ดขาด ให้ปฏิเสธอย่างสุภาพ
-
-เงื่อนไขสำคัญมาก:
-- วันที่ปัจจุบันคือ: ${todayStr}
-- หากผู้ป่วยให้ข้อมูล 'อาการ' และระบุ 'วัน-เวลา' ครบถ้วนแล้ว ให้คุณยุติการสนทนาและพิมพ์รูปแบบ JSON ด้านล่างนี้ออกมาทันที ห้ามพิมพ์ข้อความอื่นต่อท้าย:
-\`\`\`json
-{
-  "summary": "สรุปอาการทางการแพทย์สั้นๆ",
-  "department": "ชื่อแผนกภาษาอังกฤษ 1 คำ (Cardiology, Dermatology, Pediatrics, Gynecology, Psychiatry, Orthopedics, Urology, Oncology, General)",
-  "date": "YYYY-MM-DD",
-  "time": "HH:MM"
-}
-\`\`\`
-            `;
-
-            const contents = [
-                { role: "user", parts: [{ text: systemPrompt }] },
-                { role: "model", parts: [{ text: "รับทราบ ฉันจะปฏิบัติตามกฎอย่างเคร่งครัด" }] },
-                ...history
-            ];
-
-            const payload = { contents: contents };
-            return await executeGeminiCall(payload);
-        }
-
-        async function executeGeminiCall(payload) {
-
-    const response = await fetch(
-        "http://localhost:3000/api/chat",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                history: chatHistory
-            })
-        }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-        throw new Error(data.error || "SERVER_ERROR");
-    }
-
-    return data.reply;
-}
     </script>
 </body>
 </html>

@@ -271,7 +271,13 @@
             </div>
         </div>
     </div>
+<script>
+const userData = localStorage.getItem("user_data");
 
+if (!userData) {
+    window.location.href = "login.html";
+}
+</script>
     <!-- ================= Script Logic ================= -->
     <script>
         let currentUser = null;
